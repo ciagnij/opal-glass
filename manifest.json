@@ -1,0 +1,11 @@
+{
+  "name": "Opal Glass",
+  "description": "Graphite and rose Liquid Glass for Spotify, with a floating player, a portrait layout, and Spicy Lyrics support.",
+  "preview": "images/album-view.png",
+  "readme": "README.md",
+  "usercss": "Opal-Glass/user.css",
+  "schemes": "Opal-Glass/color.ini",
+  "include": ["https://ciagnij.github.io/opal-glass/Opal-Glass/theme.js"],
+  "authors": [{ "name": "ciagnij", "url": "https://github.com/ciagnij" }],
+  "tags": ["dark", "liquid-glass", "pink", "portrait"]
+}

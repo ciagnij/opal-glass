@@ -1,0 +1,1468 @@
+/*
+ * Opal Glass for Spicetify, adapted from Apple Music Liquid Glass by Raitofod.
+ * Flat black pages, #1C1C1E raised surfaces, translucent "glass" bars, pink accent,
+ * large bold titles and rounded covers. Colours come from color.ini (--spice-*).
+ * Inspired by Apple Music and Apple's Liquid Glass design language.
+ */
+
+:root {
+  --am-accent: var(--spice-button);
+  --am-accent-hover: var(--spice-button-active);
+  --am-on-accent: var(--spice-on-accent, #271820);
+  --am-raised: var(--spice-main-elevated);
+  --am-hover: var(--spice-highlight);
+  --am-separator: rgba(var(--spice-rgb-text), 0.10);
+  --am-glass: rgba(var(--spice-rgb-player), 0.65);
+  --am-glass-edge: rgba(var(--spice-rgb-text), 0.14);
+  /* Controls (buttons, search) are small glass capsules floating over the page */
+  --am-glass-ctl: rgba(var(--spice-rgb-player), 0.57);
+  --am-glass-ctl-hover: rgba(var(--spice-rgb-player), 0.64);
+  /* Sticky bars are solid in the page colour and only fade out below the last one. Every stacked bar (the
+     global bar, a page's title bar, filter chips, list headers) is fully opaque, so where two meet there is
+     nothing to add up and no line. No blur: a masked backdrop-filter reads as bands of sharp, blurred, sharp. */
+  /* A sticky bar under the global bar: solid over its height, fading out over the 24px below it */
+  --am-scrim-join: linear-gradient(to bottom, rgb(var(--spice-rgb-main)) calc(100% - 24px),
+    rgba(var(--spice-rgb-main), 0));
+  --am-glass-sheet: rgba(var(--spice-rgb-player), 0.85);
+  /* Thin glass (bars, the player capsule) blurs little so the page stays readable underneath; sheets that
+     carry long text (dialogs) blur more and are denser; menus use the thin glass */
+  --am-blur: blur(6px) saturate(118%);
+  --am-blur-sheet: blur(14px) saturate(118%);
+  /* Liquid glass: a lit rim (top and left catch the light, bottom falls away) and a soft diagonal sheen */
+  --am-rim: inset 0 1px 0 rgba(255, 244, 250, 0.23),
+    inset 0 -1px 0 rgba(255, 235, 244, 0.055);
+  --am-sheen: linear-gradient(115deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.025) 28%,
+    rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, 0.035) 100%);
+  --am-radius-s: 6px;
+  --am-radius-m: 10px;
+  --am-radius-l: 14px;
+  --am-font: "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --panel-gap: 0px;
+  --content-spacing: 24px;
+  /* Spotify's stock height: the native window buttons (Windows, macOS) are sized to match it */
+  --am-nav-height: 64px;
+}
+
+/* Layout hooks are ids, test ids and structure on purpose: Spicetify's class names for the
+   root, global bar, player and library are not mapped on macOS builds, so they match nothing there. */
+html, body, .encore-dark-theme, .encore-light-theme, .encore-base-set,
+.Root > div:first-child, .encore-text-body-medium {
+  font-family: var(--am-font) !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Layout: no boxed panels, one flat page ---------- */
+.Root > div:first-child {
+  --panel-gap: 0px;
+  gap: 0;
+  padding: 0;
+  background-color: var(--spice-main);
+}
+#global-nav-bar {
+  --panel-gap: 0px;
+  /* Stock grey icons and suggestions sink into the glass over a dark photo in the Light scheme */
+  --text-subdued: rgba(var(--spice-rgb-text), 0.75);
+  background-color: transparent !important;
+  padding: 0 16px;
+  margin: 0;
+  height: var(--am-nav-height);
+  border-bottom: 1px solid transparent;
+}
+/* The bar is solid in the page colour and the glass lives on the controls only. The colour is on a
+   pseudo-element because a backdrop-filter on the bar itself would stop the search suggestions panel inside
+   it from blurring the page behind. */
+#global-nav-bar::after {
+  content: "";
+  position: absolute;
+  /* Down over the bar's 1px transparent border too: rows showed through it as a dotted line */
+  inset: 0 0 -1px;
+  z-index: -1;
+  background: rgb(var(--spice-rgb-main));
+  pointer-events: none;
+}
+/* Not #id: Spotify's own z-index during view transitions has to keep winning */
+[id="global-nav-bar"] {
+  z-index: 5;
+}
+/* Windows draws its "..." menu natively in white: same veil as behind the window buttons,
+   so it stays readable on the Light scheme */
+.spotify__os--is-windows #global-nav-bar::before {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 20px;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.53);
+  pointer-events: none;
+}
+/* The page runs up under the glass global bar; padding on the scroller (not its content)
+   also pushes every sticky header down by the bar's height */
+#main-view {
+  grid-row-start: 1 !important;
+}
+#main-view .main-topBar-container {
+  top: var(--am-nav-height);
+}
+/* The page fades out under the global bar over 30px. The fade belongs to the page, not to the bar: the bar is
+   above the whole page, so a fade hanging from it covered the top of a page's title bar (play button, name).
+   z-index 0 keeps it over the rows and under the title bar (1) and the list header (2). */
+#main-view::after {
+  content: "";
+  position: absolute;
+  top: var(--am-nav-height);
+  left: 0;
+  right: 0;
+  height: 30px;
+  z-index: 0;
+  background: linear-gradient(to bottom, rgb(var(--spice-rgb-main)), rgba(var(--spice-rgb-main), 0));
+  pointer-events: none;
+}
+
+.am-home:not(.am-home-scrolled) #main-view::after {
+  content: none;
+}
+
+.main-view-container__scroll-node > [data-overlayscrollbars-viewport] {
+  padding-top: var(--am-nav-height) !important;
+}
+
+/* Sidebars and the main view are plain surfaces separated by hairlines */
+.Root > div:first-child > div:not(#global-nav-bar),
+#Desktop_LeftSidebar_Id > nav > div {
+  border-radius: 0;
+}
+.main-view-container {
+  background: var(--spice-main) !important;
+  border-radius: 0;
+}
+/* Inner layers stay clear so artist/album hero images show through */
+.main-view-container__scroll-node,
+.main-view-container__scroll-node-child {
+  background: transparent !important;
+}
+
+/* Side panels sit one step above the page, split by hairlines */
+#Desktop_LeftSidebar_Id {
+  background-color: var(--spice-sidebar) !important;
+  border-right: 1px solid var(--am-separator);
+}
+#Desktop_PanelContainer_Id {
+  background-color: var(--spice-sidebar) !important;
+  border-left: 1px solid var(--am-separator);
+  /* Flush with the window edge: Spicy Lyrics rounds it, which left white corners in the Light scheme */
+  border-radius: 0 !important;
+}
+
+/* The grips that resize the library and the right panel are --panel-gap wide in Spotify: with no gap between
+   panels they were 0px and could not be grabbed. Same width, centred on the panel edge, no visual change */
+.LayoutResizer__resize-bar {
+  width: 8px !important;
+  margin-inline: -4px !important;
+  z-index: 5;
+}
+
+/* ---------- Global bar ---------- */
+/* Round buttons: Home by position (the avatar sits at the same depth, with a test id),
+   custom app links by Spicetify's own class.
+   macOS: Spicetify has no macOS names for the global bar's classes (main-globalNav-*, main-actionButtons), so
+   each of them comes with a match on structure or on Spicetify's own custom-navlink. */
+#global-nav-bar > div > div > button:not([data-testid]),
+#global-nav-bar .main-globalNav-navLink,
+#global-nav-bar .custom-navlink {
+  color: var(--spice-subtext);
+  border-radius: 50%;
+  transition: background-color .2s, color .2s, transform .15s;
+}
+#global-nav-bar > div > div > button:not([data-testid]):hover,
+#global-nav-bar .main-globalNav-navLink:hover,
+#global-nav-bar .custom-navlink:hover {
+  background: var(--am-glass-ctl-hover) !important;
+  color: var(--spice-text);
+  transform: scale(1.05);
+}
+/* One look for every control: a glass capsule with a lit rim */
+#global-nav-bar > div > div > button:not([data-testid]),
+#global-nav-bar .main-globalNav-navLink,
+#global-nav-bar .custom-navlink,
+#global-nav-bar .main-globalNav-historyButtons,
+#global-nav-bar .am-history,
+#global-nav-bar .am-actions,
+#global-nav-bar form[role="search"] input {
+  background: var(--am-glass-ctl) !important;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+  box-shadow: var(--am-rim), 0 4px 14px rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--am-glass-edge) !important;
+}
+/* The box holding the profile photo is never a capsule: on some macOS builds it matched the capsules' old
+   rules and drew a second capsule around the bell / friends one (#7) */
+#global-nav-bar .am-avatar-box {
+  background: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+/* Spicetify's custom links (Marketplace) sit in a scroller exactly as big as the button, which clipped the
+   round button into a square when it grew on hover, and cut its shadow. The scroller and its frame get
+   room around the button (padding, cancelled by a negative margin, so nothing moves and nothing scrolls). */
+#global-nav-bar .custom-navlinks-scrollable_container .spicetify-sc-contentArea,
+#global-nav-bar .custom-navlinks-scrollable_container .spicetify-sc-scroller {
+  padding: 20px !important;
+  margin: -20px !important;
+}
+#global-nav-bar .custom-navlinks-scrollable_container .spicetify-sc-scroller {
+  width: calc(100% + 40px) !important;
+}
+/* That room is see-through for the mouse: only the buttons take clicks, not the page under the bar */
+#global-nav-bar .custom-navlinks-scrollable_container .spicetify-sc-contentArea,
+#global-nav-bar .custom-navlinks-scrollable_container .spicetify-sc-scroller {
+  pointer-events: none;
+}
+#global-nav-bar .custom-navlinks-scrollable_container button {
+  pointer-events: auto;
+}
+/* Back / forward / theme buttons and the bell / friends buttons share a capsule each */
+#global-nav-bar .main-globalNav-historyButtons,
+#global-nav-bar .am-history,
+#global-nav-bar .am-actions {
+  box-sizing: border-box;
+  align-self: center;
+  align-items: center;
+  height: 40px;
+  padding: 0 7px;
+  border-radius: 999px;
+  /* The buttons already carry empty space around their icons: no gap on top of it, so the icons sit ~15px
+     from each other and from the rim */
+  gap: 0;
+}
+#global-nav-bar .main-globalNav-historyButtons,
+#global-nav-bar .am-history {
+  margin-left: -4px;
+  /* Beats the gap and padding Spicetify sets inline on Windows (and can't set on macOS) */
+  gap: 0 !important;
+  padding-inline: 9px !important;
+}
+/* The current page's button keeps the accent on hover too (only its background lightens);
+   these come after the hover rule above and tie on specificity, so they win */
+.am-home #global-nav-bar > div > div > button:not([data-testid]),
+#global-nav-bar .main-globalNav-navLinkActive,
+#global-nav-bar .main-globalNav-navLinkActive:hover {
+  color: var(--am-accent);
+}
+
+/* Search: a pill like Apple Music's search field */
+#global-nav-bar form[role="search"] input {
+  border-radius: 999px !important;
+  color: var(--spice-text) !important;
+  font-family: var(--am-font);
+  transition: background-color .2s, border-color .2s;
+}
+#global-nav-bar form[role="search"] input:focus {
+  border-color: var(--am-accent) !important;
+  background: var(--am-glass-ctl-hover) !important;
+  /* Spotify's own white focus ring would stack on top of the accent border */
+  box-shadow: none !important;
+}
+
+/* ---------- Library sidebar ---------- */
+#Desktop_LeftSidebar_Id [data-overlayscrollbars-viewport] > *,
+#Desktop_LeftSidebar_Id header {
+  background: transparent !important;
+}
+#Desktop_LeftSidebar_Id [role="row"],
+#Desktop_LeftSidebar_Id li {
+  border-radius: var(--am-radius-m);
+}
+#Desktop_LeftSidebar_Id [role="row"]:hover {
+  background-color: var(--am-raised);
+}
+
+/* Filter chips: the colours live on the inner span, not the button */
+[data-encore-id="chip"] > span {
+  border-radius: 999px !important;
+  background-color: var(--am-raised) !important;
+  color: var(--spice-text) !important;
+  font-weight: 600;
+  transition: background-color .2s;
+}
+[data-encore-id="chip"]:hover > span {
+  background-color: var(--am-hover) !important;
+}
+[data-encore-id="chip"][aria-checked="true"] > span {
+  background-color: var(--am-accent) !important;
+  color: var(--am-on-accent) !important;
+}
+
+/* Home shortcut tiles */
+.view-homeShortcutsGrid-shortcut {
+  border-radius: var(--am-radius-m);
+  background-color: var(--am-raised);
+  overflow: hidden;
+  transition: background-color .2s;
+}
+.view-homeShortcutsGrid-shortcut:hover {
+  background-color: var(--am-hover);
+}
+
+/* Covers: theme.js tags the 6px ones so round artist images are left alone */
+#main-view :is(.x-entityImage-imageContainer:not(.x-entityImage-circle), .main-card-imageContainer) {
+  border-radius: var(--am-radius-m);
+}
+
+/* ---------- Titles ---------- */
+.main-entityHeader-title,
+.main-entityHeader-titleInner h1,
+h1[data-encore-id="text"] {
+  font-family: var(--am-font) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em;
+}
+/* Halo in the page colour: lifts dark titles off hero photos on the Light scheme */
+[data-testid="adaptiveEntityTitle"],
+[data-testid="entityTitle"] {
+  text-shadow: 0 0 28px rgba(var(--spice-rgb-main), 0.75);
+}
+section h2, .encore-text-title-large {
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+
+/* ---------- Cards ---------- */
+.main-card-card {
+  background-color: transparent !important;
+  padding: 12px;
+  border-radius: var(--am-radius-l);
+  transition: background-color .2s;
+}
+.main-card-card:hover {
+  background-color: var(--am-raised) !important;
+}
+/* Spotify 1.3.9 renamed main-card-card to main-card-cardContainer; Spotify sets the padding itself now */
+.main-card-cardContainer {
+  background-color: transparent !important;
+  border-radius: var(--am-radius-l);
+  transition: background-color .2s;
+}
+.main-card-cardContainer:hover {
+  background-color: var(--am-raised) !important;
+}
+.main-card-imageContainer, .main-cardImage-imageWrapper {
+  border-radius: var(--am-radius-m);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.main-cardImage-image, .main-cardImage-imageWrapper img {
+  border-radius: var(--am-radius-m);
+}
+.main-cardImage-circular, .main-cardImage-circular img {
+  border-radius: 50% !important;
+}
+/* Spotify 1.3.9 dropped main-cardImage-circular for artist and profile cards: the card id is stable */
+[data-encore-id="card"][aria-labelledby*=":artist:"] :is(.main-card-imageContainer, .main-cardImage-imageWrapper, .main-cardImage-image),
+[data-encore-id="card"][aria-labelledby*=":user:"] :is(.main-card-imageContainer, .main-cardImage-imageWrapper, .main-cardImage-image) {
+  border-radius: 50% !important;
+}
+.main-card-cardTitle, .main-card-cardTitleLink {
+  font-weight: 600;
+}
+
+/* ---------- Buttons ---------- */
+/* Accent buttons (page play/pause): Spotify's hover and press shades are hardcoded green */
+.encore-bright-accent-set {
+  --background-highlight: var(--spice-button) !important;
+  --background-press: var(--spice-button) !important;
+}
+/* Big green play buttons become Apple-style pink */
+[data-testid="play-button"],
+.main-card-PlayButtonContainer button,
+button[data-testid="play-button"],
+button[aria-label="Play"][class*="Button"],
+.main-playButton-PlayButton {
+  background-color: var(--am-accent) !important;
+  color: var(--am-on-accent) !important;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--am-accent) 40%, transparent);
+}
+/* Spotify 1.3.9 wraps the button in this div and hides only the inner button until hover: the wrapper
+   must stay unpainted, or the accent shows as a permanent square */
+div.main-playButton-PlayButton,
+div[data-testid="play-button"],
+div[data-testid="play-button"]:hover {
+  background: none !important;
+  box-shadow: none !important;
+}
+/* 1.3.10 also moved data-testid="play-button" to a square grid cell around the round button (search's top
+   result): it must not grow on hover either, only the button inside does */
+div[data-testid="play-button"]:hover {
+  transform: none;
+}
+/* Play glyphs over a darkened image (a library cover, a friend's photo in Listening activity): Spotify draws them
+   in the text colour, black in the Light scheme over a black veil. White in both schemes, like Apple Music. */
+#Desktop_LeftSidebar_Id div[role="div"] > button[data-encore-id="buttonTertiary"],
+#Desktop_PanelContainer_Id figure + button {
+  color: #fff !important;
+}
+[data-testid="play-button"]:hover,
+.main-card-PlayButtonContainer button:hover {
+  background-color: var(--am-accent-hover) !important;
+  transform: scale(1.06);
+}
+/* Liked / active toggles */
+button[aria-checked="true"][aria-label*="Save"],
+button[aria-checked="true"] svg,
+.main-shuffleButton-button.main-shuffleButton-enabled,
+.main-repeatButton-button.main-repeatButton-enabled {
+  color: var(--am-accent) !important;
+}
+.main-shuffleButton-button.main-shuffleButton-enabled::after,
+.main-repeatButton-button.main-repeatButton-enabled::after {
+  background-color: var(--am-accent) !important;
+}
+
+/* ---------- Track lists ---------- */
+[role="row"][aria-rowindex] > [role="presentation"] {
+  border-radius: var(--am-radius-m);
+  transition: background-color .15s;
+}
+[role="row"][aria-rowindex] > [role="presentation"]:hover {
+  background-color: var(--am-raised) !important;
+}
+[role="row"][aria-selected="true"] > [role="presentation"] {
+  background-color: var(--am-hover) !important;
+}
+[role="row"][aria-rowindex] > [role="presentation"]:hover [aria-colindex="2"] > div > [data-encore-id="text"]:first-child {
+  color: var(--am-accent);
+}
+[role="grid"] [role="row"][aria-rowindex="1"] {
+  border-bottom: 1px solid var(--am-separator);
+}
+/* The sticky column header gets the bars' solid page colour once stuck (no blur: a blurred band with a hard top
+   edge showed as sharp rows, then a blurred strip, then sharp rows). Spotify's own "stuck" detection is
+   thrown off by the scroller padding above, so the browser's scroll-state query decides.
+   No :has() anywhere in this file: it made every hover re-style the whole page (~400 ms freezes). */
+#main-view [role="grid"] > [role="presentation"]:first-child:not(:only-child) {
+  container-type: scroll-state;
+}
+@container scroll-state(stuck: top) {
+  #main-view [role="grid"] > [role="presentation"]:first-child > div:first-child {
+    margin: 0 calc(-1 * var(--content-spacing));
+    padding: 0 var(--content-spacing);
+    /* Solid like the page title bar above it, so the two meet without a seam */
+    background: rgb(var(--spice-rgb-main));
+  }
+}
+
+/* ---------- Now playing bar: a floating glass capsule ---------- */
+/* Every column and view (including lyrics) runs down into the player row so pages scroll under the glass */
+.Root__top-container > :is(#main-view, #Desktop_LeftSidebar_Id, .Root__right-sidebar, #lyrics-cinema) {
+  grid-row-end: now-playing-bar-end !important;
+}
+.Root__now-playing-bar {
+  position: relative;
+  isolation: isolate;
+  background: transparent !important;
+  pointer-events: none;
+}
+
+/* Fade the bottom of pages that scroll underneath the floating player. */
+.Root__now-playing-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -18px 0 0;
+  background: linear-gradient(to bottom, transparent, rgba(var(--spice-rgb-main), 0.68) 68%, var(--spice-main));
+  pointer-events: none;
+}
+/* Toasts ("Added to queue") sit in a layer below this wrapper, so they slid under the glass capsule:
+   lift them above it instead of fighting over z-index (the lyrics view lives in the same layer band) */
+.notistack-SnackbarContainer {
+  bottom: 104px !important;
+}
+/* Room under the last row so it scrolls clear of the capsule. Spotify sizes the page and the right panel's
+   content box to the window and lets the content overflow it, so padding on that box landed mid-page: a
+   spacer after the content does it instead (flex-shrink: 0, or the panel's fixed-height column squeezes it
+   away). The Lyrics page overflows one level deeper, out of a grid sized to the window. */
+.main-view-container__scroll-node-child > *::after,
+#Desktop_LeftSidebar_Id [data-overlayscrollbars-viewport] > *::after,
+#Desktop_PanelContainer_Id [data-overlayscrollbars-viewport] > *::after,
+.am-lyrics .main-view-container__scroll-node-child > main > :last-child > :nth-child(2)::after {
+  content: "";
+  display: block;
+  /* Spotify draws main's focus ring with a main::after set to absolute, and main is focused after each
+     navigation: the spacer must stay in the flow or it takes no room */
+  position: static !important;
+  flex-shrink: 0;
+  height: 96px;
+}
+/* Buttons floating over the page (Lyrics' "Sync") sit above the capsule: a bottom margin lifts the ones
+   pinned to the bottom and leaves the top-pinned ones alone */
+.main-view-container > .after-scroll-node > * {
+  margin-bottom: 96px;
+}
+[data-testid="now-playing-bar"] {
+  /* The capsule can sit over a dark page in the Light scheme: stock grey would sink into the glass */
+  --text-subdued: rgba(var(--spice-rgb-text), 0.75);
+  color: var(--text-subdued);
+  background: transparent !important;
+  border: 0 !important;
+  min-inline-size: 0;
+  inline-size: min(100%, 1176px);
+  margin-inline: auto;
+  padding: 0 12px 12px;
+}
+[data-testid="now-playing-bar"] > div {
+  pointer-events: auto;
+}
+/* "Playing on <device>" strip (the block after the capsule, connected or connecting): Spotify draws a full-width
+   band in its own green under the player. It becomes a small glass pill centred above the capsule, over the
+   playback controls, its icon and text in the accent colour */
+[data-testid="now-playing-bar"] > div + div {
+  --essential-base: var(--am-accent);
+  order: -1;
+  align-self: center;
+  width: fit-content;
+  height: 26px;
+  margin: 0 auto 6px;
+  padding: 0 12px 0 10px;
+  background: var(--am-glass-ctl) !important;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+  background-image: var(--am-sheen) !important;
+  border: 1px solid var(--am-glass-edge);
+  border-radius: 999px;
+  box-shadow: var(--am-rim), 0 6px 20px rgba(0, 0, 0, 0.30);
+}
+[data-testid="now-playing-bar"] > div + div,
+[data-testid="now-playing-bar"] > div + div button,
+[data-testid="now-playing-bar"] > div + div span {
+  color: var(--am-accent) !important;
+}
+[data-testid="now-playing-bar"] > div:not(.encore-bright-accent-set):not(div + div) {
+  background: var(--am-glass) !important;
+  background-image: var(--am-sheen) !important;
+  border: 1px solid var(--am-glass-edge);
+  border-radius: 21px;
+  box-shadow: var(--am-rim), 0 8px 26px rgba(0, 0, 0, 0.36);
+  padding-inline: 14px;
+}
+[data-testid="now-playing-bar"] img {
+  border-radius: var(--am-radius-s);
+}
+/* Play/pause: white disc, black glyph, like the player screen */
+[data-testid="now-playing-bar"] button[data-testid="control-button-playpause"] {
+  background-color: var(--spice-text) !important;
+  color: var(--spice-main) !important;
+  transition: transform .15s;
+}
+[data-testid="now-playing-bar"] button[data-testid="control-button-playpause"]:hover {
+  transform: scale(1.08);
+}
+/* Spotify paints its own near-white disc on hover, which hid the light glyph in the Light scheme */
+[data-testid="now-playing-bar"] button[data-testid="control-button-playpause"] > span,
+[data-testid="now-playing-bar"] button[data-testid="control-button-playpause"]:hover > span {
+  background-color: var(--spice-text) !important;
+  color: var(--spice-main) !important;
+}
+
+/* Progress and volume: thin bars that grow on hover, accent on active */
+.playback-progressbar, [data-testid="playback-progressbar"] {
+  --progress-bar-height: 4px;
+}
+.x-progressBar-progressBarBg {
+  border-radius: 999px;
+}
+.x-progressBar-fillColor {
+  background-color: var(--spice-text) !important;
+  border-radius: 999px;
+}
+.playback-progressbar:hover .x-progressBar-fillColor {
+  background-color: var(--am-accent) !important;
+}
+
+/* ---------- Top bar of pages: clear at rest, the same fading veil once content scrolls under it ---------- */
+.main-topBar-container,
+.main-topBar-overlay {
+  background: transparent !important;
+}
+.main-topBar-background {
+  /* Spotify rounds its top corners: against the bar they open a notch showing the rows beneath */
+  border-radius: 0 !important;
+  background: none !important;
+}
+/* Spotify fades the background in as content scrolls under it. The bar's solid colour sits on the bar instead
+   and follows --am-tb, set by theme.js from that opacity but ramping faster, so a half-faded bar does not show
+   the rows. Without the script the variable is unset and the bar stays clear. The bar has contain: content,
+   which clips anything hanging below it, so the colour stays inside: the list header under it is solid too. */
+.main-topBar-container::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* Under the play button and the title: the bar is its own stacking context (z-index 1) */
+  z-index: -1;
+  background: rgb(var(--spice-rgb-main));
+  opacity: var(--am-tb, 0);
+  pointer-events: none;
+}
+.main-topBar-background::after {
+  background: none !important;
+}
+.main-topBar-historyButtons button {
+  background-color: var(--am-raised);
+}
+
+/* ---------- Menus, popovers, modals: glass sheets ---------- */
+[role="menu"], [data-tippy-root] [role="menu"], .main-contextMenu-menu,
+[role="dialog"] > div, .GenericModal > div {
+  background: var(--am-glass-sheet) !important;
+  -webkit-backdrop-filter: var(--am-blur-sheet);
+  backdrop-filter: var(--am-blur-sheet);
+  background-image: var(--am-sheen) !important;
+  border: 1px solid var(--am-glass-edge);
+  border-radius: var(--am-radius-l) !important;
+  box-shadow: var(--am-rim), 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+/* Confirm dialogs ("Already added", "Remove from Your Library?"...) are drawn in Spotify's light colour set,
+   black text made for a white card: on the glass sheet they take the scheme's colours (#6) */
+[role="dialog"] .encore-light-theme {
+  --text-base: var(--spice-text) !important;
+  --text-subdued: var(--spice-subtext) !important;
+  --essential-base: var(--spice-text) !important;
+  --essential-subdued: rgba(var(--spice-rgb-text), 0.5) !important;
+  --decorative-base: var(--spice-text) !important;
+  --decorative-subdued: var(--am-glass-edge) !important;
+  --background-base: transparent !important;
+  --background-elevated-base: transparent !important;
+  --background-highlight: rgba(var(--spice-rgb-text), 0.10) !important;
+  --background-press: rgba(var(--spice-rgb-text), 0.06) !important;
+  --background-tinted-base: rgba(var(--spice-rgb-text), 0.10) !important;
+  --background-tinted-highlight: rgba(var(--spice-rgb-text), 0.14) !important;
+  --text-bright-accent: var(--am-accent) !important;
+  --essential-bright-accent: var(--am-accent) !important;
+  color: var(--spice-text);
+}
+/* Menus (right-click, "...") wear the same sharp glass as the search suggestions and the controls:
+   the page stays readable through them. */
+[role="menu"], [data-tippy-root] [role="menu"], .main-contextMenu-menu {
+  background: var(--am-glass-ctl) !important;
+  background-image: var(--am-sheen) !important;
+  box-shadow: var(--am-rim), 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+/* Once the Marketplace has been opened, its stylesheet paints every dialog's frame with the player colour,
+   an opaque box around the glass sheet. The frame stays clear: the sheet inside it is the dialog. */
+.GenericModal {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+/* Spicy Lyrics' notices (terms at startup, what's new) put role="dialog" on the card itself: the rule above
+   turned its heading, text and buttons row into glass boxes of their own. The card is the sheet, its parts
+   stay clear, and its purple colour set follows the scheme. */
+.sl-notice[role="dialog"] {
+  --sl-field: transparent;
+  --sl-field-deep: rgba(var(--spice-rgb-text), 0.06);
+  --sl-tint: rgba(var(--spice-rgb-text), 0.10);
+  --sl-ink: var(--spice-text);
+  --sl-ink-muted: var(--spice-subtext);
+  --sl-cta: var(--am-accent);
+  --sl-cta-ink: #fff;
+  background: var(--am-glass-sheet) !important;
+  background-image: var(--am-sheen) !important;
+  -webkit-backdrop-filter: var(--am-blur-sheet);
+  backdrop-filter: var(--am-blur-sheet);
+  border: 1px solid var(--am-glass-edge);
+  border-radius: var(--am-radius-l);
+  box-shadow: var(--am-rim), 0 16px 48px rgba(0, 0, 0, 0.5);
+}
+.sl-notice[role="dialog"] > div {
+  background: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  border-radius: inherit !important;
+  box-shadow: none;
+}
+.sl-notice .sl-notice-button--primary:hover {
+  background-color: var(--am-accent);
+  filter: brightness(1.12);
+}
+/* A backdrop-filter on a menu traps its sub-menus (Add to playlist...) inside it, clipped
+   and scrolling. Menus blur through a pseudo-element instead, which traps nothing. */
+[role="menu"], [data-tippy-root] [role="menu"], .main-contextMenu-menu {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  /* Spotify's drop-shadow filter walls the menu off from the page: the blur under it saw nothing (#5).
+     The box-shadow above draws the shadow. */
+  filter: none !important;
+}
+/* Since Spotify 1.3.10 the menu's ::before is also its top scroll shadow, invisible until the list scrolls:
+   it hid the blur. The blur wins; the shadow at the bottom (::after) stays. */
+[role="menu"]::before, .main-contextMenu-menu::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: -1 !important;
+  margin: 0 !important;
+  opacity: 1 !important;
+  animation: none !important;
+  background: none !important;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+}
+/* "Add to playlist" sheet (the + next to the playing title): Spotify sets an opaque form around a menu
+   list, so only the list was glass, a box inside a box. The whole sheet is one glass pane now. */
+#context-menu > form,
+#sort-and-view-picker {
+  position: relative;
+  isolation: isolate;
+  background: var(--am-glass-ctl) !important;
+  background-image: var(--am-sheen) !important;
+  border: 1px solid var(--am-glass-edge);
+  border-radius: var(--am-radius-l) !important;
+  box-shadow: var(--am-rim), 0 12px 32px rgba(0, 0, 0, 0.28) !important;
+}
+#context-menu > form::before,
+#sort-and-view-picker::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+}
+/* The same box-in-a-box on the right-click menu's "Add to playlist" sub-menu (Spotify 1.3.10): an opaque
+   popover around the search field and the glass list. The popover is the glass pane; the list inside is clear. */
+[data-tippy-root] > div[style*="contents"] > div {
+  isolation: isolate;
+  background: var(--am-glass-ctl) !important;
+  background-image: var(--am-sheen) !important;
+  border: 1px solid var(--am-glass-edge);
+  border-radius: var(--am-radius-l) !important;
+  box-shadow: var(--am-rim), 0 12px 32px rgba(0, 0, 0, 0.28) !important;
+  filter: none !important;
+}
+[data-tippy-root] > div[style*="contents"] > div::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+}
+[data-tippy-root] > div[style*="contents"] > div > [role="menu"] {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+[data-tippy-root] > div[style*="contents"] > div > [role="menu"]::before { content: none !important; }
+#context-menu > form > div:last-child,
+#context-menu > form #curation-sheet-list {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#context-menu > form #curation-sheet-list::before { content: none !important; }
+/* The library's and the playlists' "Sort by / View as" menu: Spotify stacks two menu lists, which made two
+   glass boxes. One pane now, a hairline between its two sections. */
+#sort-and-view-picker > [role="menu"] {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#sort-and-view-picker > [role="menu"]::before { content: none !important; }
+#sort-and-view-picker > [role="menu"] + [role="menu"] {
+  border-top: 1px solid var(--am-glass-edge) !important;
+}
+/* The view-as switch: a faint track on the glass instead of an opaque grey bar */
+#sort-and-view-picker > [role="menu"] > div {
+  background-color: rgba(var(--spice-rgb-text), 0.06) !important;
+  border-radius: var(--am-radius-m) !important;
+}
+/* Search fields inside menus and sheets (Add to playlist) are pills, like the one in the top bar */
+[data-tippy-root] input[role="searchbox"] {
+  background-color: rgba(var(--spice-rgb-text), 0.08) !important;
+  border-radius: 999px !important;
+}
+/* The Marketplace's sort box (react-dropdown): an opaque grey field over an opaque list, the picked option
+   in a solid white bar. A glass control over a glass sheet now, like every other menu. */
+.Dropdown-root .Dropdown-control {
+  background: var(--am-glass-ctl) !important;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+  border: 1px solid var(--am-glass-edge) !important;
+  border-radius: var(--am-radius-m) !important;
+  box-shadow: var(--am-rim);
+  color: var(--spice-text) !important;
+}
+.Dropdown-root .Dropdown-control:hover { background: var(--am-glass-ctl-hover) !important; }
+.Dropdown-root .Dropdown-menu {
+  margin-top: 6px;
+  padding: 4px;
+  background: var(--am-glass-ctl) !important;
+  background-image: var(--am-sheen) !important;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+  border: 1px solid var(--am-glass-edge) !important;
+  border-radius: var(--am-radius-l) !important;
+  box-shadow: var(--am-rim), 0 12px 32px rgba(0, 0, 0, 0.28) !important;
+}
+.Dropdown-root .Dropdown-menu::-webkit-scrollbar-button { display: none; }
+.Dropdown-root .Dropdown-option {
+  border-radius: var(--am-radius-s) !important;
+  color: var(--spice-text) !important;
+}
+.Dropdown-root .Dropdown-option:hover { background-color: rgba(var(--spice-rgb-text), 0.10) !important; }
+.Dropdown-root .Dropdown-option.is-selected {
+  background-color: rgba(var(--spice-rgb-text), 0.12) !important;
+  color: var(--spice-text) !important;
+  font-weight: 700;
+}
+/* Tooltips and toasts were the last opaque things floating over the page: the same glass now */
+/* Spotify's own tooltips: their frame's class has another hash on macOS, so the frame is emptied through
+   the colour variable it reads, and the glass goes on the text inside, which has a fixed id everywhere.
+   The theme's own tooltips (Spicetify Tippy) are the id-less box right under the tippy root; menus sit in
+   #context-menu, which has an id. */
+#context-menu > div:not([id]) { --generic-tooltip-background-color: transparent !important; }
+#hover-or-focus-tooltip {
+  display: block;
+  margin: -4px -8px;
+  padding: 4px 8px;
+}
+#hover-or-focus-tooltip,
+[data-tippy-root] > div:not([id]),
+.notistack-Snackbar [role="alert"] > div {
+  background: var(--am-glass-sheet) !important;
+  background-image: var(--am-sheen) !important;
+  -webkit-backdrop-filter: var(--am-blur-sheet);
+  backdrop-filter: var(--am-blur-sheet);
+  border: 1px solid var(--am-glass-edge);
+  box-shadow: var(--am-rim), 0 8px 24px rgba(0, 0, 0, 0.24) !important;
+  color: var(--spice-text) !important;
+}
+#hover-or-focus-tooltip,
+[data-tippy-root] > div:not([id]) { border-radius: var(--am-radius-s) !important; }
+.notistack-Snackbar [role="alert"] > div { border-radius: var(--am-radius-l) !important; }
+#hover-or-focus-tooltip *,
+[data-tippy-root] > div:not([id]) *,
+.notistack-Snackbar [role="alert"] > div * {
+  color: inherit !important;
+}
+[role="menuitem"], .main-contextMenu-menuItemButton {
+  border-radius: var(--am-radius-s);
+}
+[role="menuitem"]:hover, .main-contextMenu-menuItemButton:hover {
+  background-color: rgba(var(--spice-rgb-text), 0.10) !important;
+}
+
+/* ---------- Scrollbars ---------- */
+/* The page scroller runs under the glass bars, so its thumb sat behind the top bar at the start of a
+   page and was only 30px tall on very long playlists. The track now stops at both bars and the thumb
+   keeps a usable minimum size. */
+.main-view-container__scroll-node > .os-scrollbar-vertical {
+  --os-handle-min-size: 64px;
+  top: calc(var(--am-nav-height) + 4px) !important;
+  bottom: 92px !important;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(var(--spice-rgb-text), 0.22);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--spice-rgb-text), 0.4);
+  background-clip: content-box;
+}
+
+/* ---------- Links and selection ---------- */
+a:hover { text-decoration: none; }
+::selection { background: var(--am-accent); color: var(--am-on-accent); }
+
+/* ---------- No tinted page gradients: Apple Music pages stay flat ---------- */
+.main-view-container__scroll-node-child > main > div > div[style*="background-color"]:first-child {
+  background: transparent !important;
+}
+/* Home's sticky chip bar: glass instead of the tinted band. Spotify only sets --background-base on it in
+   some states; otherwise the band is solid black, a hole in the glass, so it is matched by its opacity too. */
+[data-testid="home-ads-container"] ~ div > div[style*="--background-base"],
+[data-testid="home-ads-container"] ~ div > div[style*="opacity"] {
+  background: none !important;
+}
+/* Fade the cards behind the sticky chips once the Home scroller has moved. */
+.am-home-scrolled .main-home-filterChipsContainer::before,
+.am-home-scrolled [data-testid="home-ads-container"] ~ div:not([data-testid]):nth-last-child(2)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -24px;
+  z-index: -1;
+  background: var(--am-scrim-join);
+  pointer-events: none;
+}
+/* Its own 60% black veil would turn the glass dark grey on the Light scheme */
+[data-testid="home-ads-container"] ~ div > div[style*="--background-base"]::after,
+[data-testid="home-ads-container"] ~ div > div[style*="opacity"]::after {
+  background: none !important;
+}
+/* Keep the edge of full-width Canvas artwork flush with the Now Playing panel. */
+#main-view + div,
+#main-view + div > div,
+#main-view + div > div > div,
+#main-view + div > div > div > div,
+#Desktop_PanelContainer_Id > div,
+#Desktop_PanelContainer_Id [data-canvas-surface],
+#Desktop_PanelContainer_Id [data-canvas-surface] :is(video, img) {
+  border-radius: 0 !important;
+}
+/* Once the panel scrolls, its title bar is glass instead of a solid band with a hard edge */
+.am-panel-scrolled #Desktop_PanelContainer_Id > div > div:first-child {
+  background: var(--am-glass) !important;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+}
+/* Home's large promo cards play a video or photo over a dark colour (set inline as --background-color): their
+   title and description stay light in either scheme. The theme's own rules read --spice-text, hence both. */
+main [style*="--background-color"] {
+  --spice-text: #fff;
+  --spice-rgb-text: 255, 255, 255;
+  --text-base: #fff;
+  --text-subdued: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.7);
+}
+/* Cards with a photo behind their text ("About the artist"): light text in either scheme */
+#Desktop_PanelContainer_Id [style*="background-image: linear-gradient"] {
+  --text-base: #fff;
+  --text-subdued: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.7);
+}
+/* Spotify's own lyrics preview card in the right panel: neutral frosted glass in the scheme's own colours
+   (Spotify hands it white lyrics, which vanish on the Light panel) */
+[data-testid="lyrics-npv-section"] {
+  --lyrics-color-active: var(--spice-text) !important;
+  --lyrics-color-inactive: rgba(var(--spice-rgb-text), 0.55) !important;
+  --lyrics-color-passed: rgba(var(--spice-rgb-text), 0.55) !important;
+  background-color: rgba(var(--spice-rgb-main), 0.5) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(0.3);
+  backdrop-filter: blur(18px) saturate(0.3);
+  border: 1px solid rgba(var(--spice-rgb-text), 0.12);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(var(--spice-rgb-text), 0.1);
+}
+/* The suggestions panel under the search field: the same sharp glass as the search field it hangs from */
+#search-dropdown > div,
+#search-suggestions-loading-dropdown > div {
+  background: var(--am-glass-ctl) !important;
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+  background-image: var(--am-sheen) !important;
+  border: 1px solid var(--am-glass-edge);
+  box-shadow: var(--am-rim);
+}
+/* Search results' sticky filter bar (Tout, Artistes, Titres...): the same fading veil as the global bar */
+.am-search .main-view-container__scroll-node-child > main > div > div:first-child {
+  background: none !important;
+}
+.am-search .main-view-container__scroll-node-child > main > div > div:first-child::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -24px;
+  z-index: -1;
+  background: var(--am-scrim-join);
+  pointer-events: none;
+}
+[data-testid="entity-header"] > div[style*="background-color"],
+[data-testid="entity-header"] > div[class*=" "],
+section[data-testid$="-page"] > div[style*="background-color"] {
+  background: transparent !important;
+}
+
+/* Artist-coloured backdrop behind the hero and action-bar wash: page colour, no tinted gradient */
+.before-scroll-node > div[style*="background-color"] {
+  background-color: transparent !important;
+}
+/* Carousel edge fades are hardcoded near-black: use the page colour so they work in Light too */
+section[data-shelf="carousel"] > div[style*="--scrollAnimationRangeStart"]::before {
+  background-image: linear-gradient(90deg, rgba(var(--spice-rgb-main), 0.7), transparent) !important;
+}
+section[data-shelf="carousel"] > div[style*="--scrollAnimationRangeStart"]::after {
+  background-image: linear-gradient(-90deg, rgba(var(--spice-rgb-main), 0.7), transparent) !important;
+}
+section[data-testid$="-page"] div[style*="--background-base"] {
+  background-image: none !important;
+}
+
+/* Hero photos fade into the black page instead of ending on a hard edge */
+.before-scroll-node > div:not([data-testid="overscroll-background"]) {
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+}
+
+/* Lyrics: the playing cover, blurred, behind the words (theme.js sets --am-cover and .am-lyrics) */
+.am-lyrics #main-view {
+  position: relative;
+  overflow: hidden;
+  background: var(--spice-main);
+}
+.am-lyrics #main-view::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  background: linear-gradient(rgba(var(--spice-rgb-main), 0.6), rgba(var(--spice-rgb-main), 0.6)), var(--am-cover) center / cover no-repeat;
+  filter: blur(48px) saturate(1.6);
+}
+.am-lyrics #main-view > div {
+  background: transparent !important;
+}
+/* The blurred cover runs up behind the global bar: no solid bar and no page fade here. The lyrics fade out
+   under the bar instead, so a line scrolling up never sits behind the controls. */
+.am-lyrics #global-nav-bar::after,
+.am-lyrics #main-view::after {
+  display: none;
+}
+.am-lyrics .main-view-container__scroll-node > [data-overlayscrollbars-viewport] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent var(--am-nav-height), #000 calc(var(--am-nav-height) + 48px));
+  mask-image: linear-gradient(to bottom, transparent var(--am-nav-height), #000 calc(var(--am-nav-height) + 48px));
+}
+[style*="--lyrics-color-background"] {
+  --lyrics-color-background: transparent !important;
+  --lyrics-color-active: var(--spice-text) !important;
+  --lyrics-color-inactive: rgba(var(--spice-rgb-text), 0.6) !important;
+  --lyrics-color-passed: rgba(var(--spice-rgb-text), 0.6) !important;
+}
+.am-lyrics [style*="--cinema-mode-bg-color-from"] {
+  --cinema-mode-bg-color-from: transparent !important;
+  --cinema-mode-bg-color-to: transparent !important;
+  --background-base: transparent !important;
+}
+.am-lyrics [style*="--cinema-mode-bg-color-from"] > div {
+  background-color: transparent !important;
+}
+/* Fullscreen view (lyrics, cover, Canvas): the same blurred cover as the Lyrics page instead of Spotify's
+   flat colour. The artist photo mode fills the screen on its own, so .am-lyrics is off there. */
+/* The backdrop sits on the view's fixed frame, not on the lyrics container: that one is what scrolls, and
+   clipping it (overflow: clip) froze the lyrics at the top */
+.am-lyrics .Root > div > div > [data-overlayscrollbars="host"] {
+  isolation: isolate;
+}
+.am-lyrics .Root > div > div > [data-overlayscrollbars="host"]::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(rgba(var(--spice-rgb-main), 0.6), rgba(var(--spice-rgb-main), 0.6)), var(--am-cover) center / cover no-repeat;
+  filter: blur(48px) saturate(1.6);
+}
+
+/* Header meta lines ("785 titres", "42 h") get a hardcoded white from Spotify, which vanishes once the tinted
+   backdrop is cleared in the Light scheme: follow the scheme's text colour (white in Dark, so unchanged there) */
+[data-testid="entity-header"] [style*="--text-subdued"] {
+  --text-subdued: rgba(var(--spice-rgb-text), 0.7) !important;
+}
+
+/* Fullscreen view: Spotify draws the controls and the playlist name in white for its coloured backdrop */
+.am-lyrics [style*="--header-text-color"] {
+  --header-text-color: var(--spice-text) !important;
+  --header-buttons-hover-bg: rgba(var(--spice-rgb-text), 0.1) !important;
+  --text-base: var(--spice-text) !important;
+  --text-subdued: rgba(var(--spice-rgb-text), 0.7) !important;
+  --text-bright-accent: var(--am-accent) !important;
+  --essential-base: var(--spice-text) !important;
+  --essential-subdued: rgba(var(--spice-rgb-text), 0.7) !important;
+  --essential-bright-accent: var(--am-accent) !important;
+}
+.am-lyrics [style*="--header-text-color"]::before {
+  background: none !important;
+}
+
+/* Fullscreen artist photo: its controls stay light in either scheme, active dot included */
+html:not(.am-lyrics) [style*="--header-text-color"] {
+  --text-base: #fff;
+  --essential-base: #fff;
+}
+
+/* Album/other headers set their tint through --background-base: clear it */
+[data-testid="entity-header"] > div[style*="--background-base"],
+section[data-testid$="-page"] > div[style*="--background-base"] {
+  background: transparent !important;
+}
+
+/* ---------- Compatibility with other extensions ----------
+   Everything above is the theme on its own. Rules below only matter when the named extension is installed. */
+
+/* Spicy Lyrics */
+/* Spicy Lyrics paints a dark artwork background there: keep its text light in either scheme */
+/* Its inner wrappers redefine these for the Light scheme, hence the div; no class name, macOS has other ones */
+#Desktop_PanelContainer_Id[class*="spicy-dynamic-bg"],
+#Desktop_PanelContainer_Id[class*="spicy-dynamic-bg"] div {
+  --spice-text: #fff;
+  --spice-rgb-text: 255, 255, 255;
+  --text-base: #fff;
+  --text-subdued: rgba(255, 255, 255, 0.7);
+}
+#Desktop_PanelContainer_Id[class*="spicy-dynamic-bg"] {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Spicy Lyrics paints the whole panel: its title bar stays clear */
+.am-panel-scrolled #Desktop_PanelContainer_Id[class*="spicy-dynamic-bg"] > div > div:first-child {
+  background: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Spicy Lyrics' lyrics card in the right panel: neutral frosted glass. No saturation boost: over a
+   Canvas video it turned the colourful ambient background into patches of pink and magenta */
+#SpicyLyricsNPVCard {
+  background-color: rgba(18, 18, 22, 0.3) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(0.3);
+  backdrop-filter: blur(18px) saturate(0.3);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+/* Spicy Lyrics' ambient background in the panel, toned down so it stays a soft glow behind videos */
+#Desktop_PanelContainer_Id canvas.spicy-dynamic-bg {
+  filter: saturate(0.45);
+  border-radius: 0 !important;
+}
+
+/* Listening activity: Spotify's native "active friend" dot on the avatar uses the accent colour too */
+#Desktop_PanelContainer_Id figure::after {
+  background: var(--am-accent);
+}
+
+/* Notification dots (bell, profile photo, What's New feed) draw with --spice-notification, which color.ini keeps
+   grey for tooltips and banners. Tooltips live outside these areas, so only the dots take the accent.
+   .am-feed comes from theme.js. */
+#global-nav-bar,
+.am-feed main {
+  --spice-notification: var(--am-accent);
+}
+
+/* Bound the hover treatment to the same artwork box as the library thumbnail. */
+#Desktop_LeftSidebar_Id .main-yourLibraryX-listItem [class*="list-row__header-side-flex"] > div:has(.x-entityImage-xsmall) {
+  border-radius: 8px;
+  overflow: clip;
+}
+
+#Desktop_LeftSidebar_Id .main-yourLibraryX-listItem [class*="list-row__header-side-flex"] > div:has(.x-entityImage-xsmall):has(:focus-visible) {
+  outline: 2px solid var(--am-accent);
+  outline-offset: 2px;
+}
+
+/* Frost the backdrop in a layer of its own. The dock stays clear of clipping and
+   containing-block effects so the volume extension can place its popover above it. */
+[data-testid="now-playing-bar"] .main-nowPlayingBar-nowPlayingBar {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  background-color: transparent !important;
+}
+
+.main-nowPlayingBar-nowPlayingBar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 155px 62px at 52px center, var(--opal-cover-tint, transparent), transparent),
+    var(--am-glass);
+  -webkit-backdrop-filter: var(--am-blur);
+  backdrop-filter: var(--am-blur);
+  pointer-events: none;
+}
+
+.main-nowPlayingBar-left [data-testid="now-playing-widget-v2"] {
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.main-nowPlayingBar-left [data-testid="cover-art-container"] :is([data-testid="cover-art-button"], .cover-art, img) {
+  border-radius: 8px !important;
+}
+
+.main-nowPlayingWidget-trackInfo {
+  min-inline-size: 0;
+}
+
+@media (min-width: 1120px) {
+  .main-nowPlayingBar-nowPlayingBar :is(.main-nowPlayingBar-left, .main-nowPlayingBar-right) {
+    inline-size: 32%;
+  }
+
+  .main-nowPlayingBar-nowPlayingBar .main-nowPlayingBar-center {
+    inline-size: 36%;
+  }
+
+  .main-nowPlayingWidget-trackInfo {
+    flex: 1 1 0;
+  }
+}
+
+#opal-artist-credit {
+  position: fixed;
+  z-index: 7000;
+  transform: translateY(-100%);
+  inline-size: max-content;
+  max-inline-size: min(390px, 52vw);
+  padding: 6px 10px;
+  border: 1px solid var(--am-glass-edge);
+  border-radius: 9px;
+  background: var(--spice-main-elevated);
+  color: var(--spice-text);
+  box-shadow: var(--am-rim), 0 4px 12px rgba(0, 0, 0, 0.28);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.main-nowPlayingWidget-trackInfo .main-trackInfo-name {
+  color: var(--spice-text);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.main-nowPlayingWidget-trackInfo :is(.main-trackInfo-artists, .main-trackInfo-artists a) {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.main-nowPlayingWidget-trackInfo > div:has(.main-trackInfo-artists) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.main-nowPlayingWidget-trackInfo .main-trackInfo-artists {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* Drop the quality badge and its wrapper width. Spotify Connect shares the
+   quality container with the device button, so preserve that live control. */
+.main-nowPlayingWidget-trackInfo > [data-npb-secondary] > :is(div, span):has([data-testid="context-item-info-quality"]):not(:has([data-testid="context-item-info-quality"] > button[aria-live])),
+.main-nowPlayingWidget-trackInfo [data-testid="context-item-info-quality"]:has(> button[aria-live]) > :not(button[aria-live]),
+.main-nowPlayingWidget-trackInfo [data-testid="context-item-info-second-row"] span:has(> .QZInUv5HImSJpHzRM929):not([data-testid="context-item-info-quality"]) {
+  display: none !important;
+}
+
+.main-nowPlayingBar-center .playback-bar {
+  --opal-timestamp-width: 54px;
+}
+
+.main-nowPlayingBar-center .playback-bar:has(> [data-testid="playback-position"]) {
+  padding-inline-start: calc(var(--opal-timestamp-width) + 8px) !important;
+}
+
+.playback-bar :is([data-testid="playback-position"], [data-testid="playback-duration"]) {
+  inline-size: var(--opal-timestamp-width, 54px);
+  flex: 0 0 var(--opal-timestamp-width, 54px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.main-contextMenu-tippy:has(#volumeInput) {
+  overflow: visible !important;
+  border: 1px solid var(--am-glass-edge);
+  border-radius: 14px;
+  background: var(--am-sheen), var(--am-glass-sheet) !important;
+  box-shadow: var(--am-rim), 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.main-contextMenu-tippy #volumeInput {
+  height: auto !important;
+  line-height: 1.3;
+}
+
+.main-contextMenu-tippy #volumeInput:focus-visible {
+  box-shadow: 0 1px var(--am-accent);
+}
+
+/* Still artwork can share the panel with more lyrics. Canvas retains its native layout. */
+#Desktop_PanelContainer_Id:not(:has([data-canvas-surface], .main-nowPlayingView-canvasContainer, .canvasVideoContainerNPV)) {
+  & :is([data-testid="cover-art-slot"], .main-nowPlayingView-coverArtContainer):has(img):not(:has(video)) {
+    inline-size: min(72%, 208px, 26vh);
+    margin-inline: auto;
+  }
+
+  & #SpicyLyricsNPVCard:not(.Expanded, .Collapsed) .CardBody {
+    height: clamp(255px, 34vh, 312px);
+  }
+}
+
+#SpicyLyricsNPVCard {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: rgba(18, 18, 22, 0.63) !important;
+}
+
+@media (max-width: 760px) {
+  [data-testid="now-playing-bar"] {
+    padding-inline: 5px;
+  }
+
+  [data-testid="now-playing-bar"] > div:not(.encore-bright-accent-set):not(div + div) {
+    padding-inline: 6px;
+  }
+}
+
+/* Portrait and narrow, near-square windows need more room around their controls. */
+@media (orientation: portrait), (max-width: 1119px) and (max-aspect-ratio: 5/4) {
+  #global-nav-bar {
+    padding-inline: 12px;
+  }
+
+  #global-nav-bar .main-globalNav-historyButtons {
+    height: 36px;
+    padding-inline: 6px !important;
+  }
+
+  #global-nav-bar :is(.main-globalNav-navLink, .custom-navlink) {
+    inline-size: 38px;
+    block-size: 38px;
+    padding: 8px;
+  }
+
+  #global-nav-bar .main-globalNav-searchContainer {
+    align-items: center;
+  }
+
+  #global-nav-bar form[role="search"] input {
+    padding-inline: 42px 44px;
+    font-size: 14px;
+  }
+
+  #global-nav-bar .main-globalNav-searchInputTextWrapper {
+    padding-inline: 42px 44px;
+    font-size: 14px;
+  }
+
+  #global-nav-bar .main-globalNav-searchInputTextWrapper kbd {
+    display: none;
+  }
+
+  .Root__top-container:has(> .Root__right-sidebar > .Root__right-sidebar-peek.Root__right-sidebar-collapsed) > #main-view {
+    grid-column-end: right-sidebar-end;
+  }
+
+  .Root__right-sidebar:has(> .Root__right-sidebar-peek.Root__right-sidebar-collapsed) {
+    pointer-events: none;
+  }
+
+  .Root__right-sidebar-peek.Root__right-sidebar-collapsed {
+    background: transparent !important;
+    border: 0;
+  }
+
+  .Root__right-sidebar-peek.Root__right-sidebar-collapsed .Root__right-sidebar-overlayButton {
+    position: absolute;
+    inset: auto 16px 101px auto;
+    inline-size: 36px;
+    border: 1px solid var(--am-glass-edge);
+    border-radius: 999px;
+    background: var(--am-raised);
+    box-shadow: var(--am-rim);
+    pointer-events: auto;
+  }
+
+  [data-testid="now-playing-bar"] {
+    padding-inline: 12px;
+  }
+
+  [data-testid="now-playing-bar"] .main-nowPlayingBar-nowPlayingBar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    grid-template-areas:
+      "track transport utilities"
+      "seek seek seek";
+    grid-template-rows: 42px 16px;
+    align-content: center;
+    align-items: center;
+    gap: 5px 12px;
+    min-block-size: 79px;
+    padding: 7px 12px;
+  }
+
+  .main-nowPlayingBar-nowPlayingBar :is(.main-nowPlayingBar-center, .player-controls) {
+    display: contents;
+  }
+
+  .main-nowPlayingBar-nowPlayingBar .main-nowPlayingBar-left {
+    grid-area: track;
+    inline-size: auto;
+    min-inline-size: 0;
+    padding-inline-start: 0;
+  }
+
+  .main-nowPlayingBar-left [data-testid="now-playing-widget-v2"] {
+    gap: 7px;
+  }
+
+  .main-nowPlayingBar-left [data-testid="cover-art-container"] {
+    padding: 0;
+    flex: none;
+    inline-size: 42px;
+    block-size: 42px;
+  }
+
+  .main-nowPlayingBar-left [data-testid="cover-art-container"] :is([data-testid="cover-art-button"], .cover-art) {
+    inline-size: 42px !important;
+    block-size: 42px !important;
+  }
+
+  .main-nowPlayingWidget-trackInfo {
+    flex: 1 1 0;
+    margin-inline: 0;
+  }
+
+  .main-nowPlayingBar-center .player-controls__buttons {
+    grid-area: transport;
+    margin-block-end: 0;
+  }
+
+  .main-nowPlayingBar-center .playback-bar {
+    grid-area: seek;
+    position: relative;
+    justify-self: center;
+    inline-size: min(100%, 620px);
+  }
+
+  .main-nowPlayingBar-nowPlayingBar .main-nowPlayingBar-right {
+    grid-area: utilities;
+    justify-self: end;
+    inline-size: auto;
+    min-inline-size: 0;
+  }
+
+  @media (min-width: 830px) {
+    [data-testid="now-playing-bar"] .main-nowPlayingBar-nowPlayingBar {
+      grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+    }
+  }
+
+  .main-nowPlayingBar-right .main-nowPlayingBar-volumeBar {
+    flex: 0 0 84px;
+    min-inline-size: 84px;
+  }
+
+  .main-nowPlayingBar-volumeBar > div:has(> .progress-bar) {
+    flex: 1;
+    inline-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #global-nav-bar :is(button, input),
+  [data-testid="now-playing-bar"] button {
+    transition: none;
+  }
+}
