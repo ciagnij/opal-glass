@@ -6,9 +6,9 @@ Opal Glass is based on Apple Music Liquid Glass by Raitofod. ciagnij adapted it 
 
 ## Screenshots
 
-![View of the artist page](images/artist-view.png)
+![View of the artist page](images/artist.png)
 
-![View of the album](images/album-view.png)
+![View of the album](images/album.png)
 
 ## Differences from Apple Music Liquid Glass
 
