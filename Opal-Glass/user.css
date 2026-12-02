@@ -1185,12 +1185,24 @@ section[data-testid$="-page"] > div[style*="--background-base"] {
   min-inline-size: 0;
 }
 
+.main-nowPlayingBar-left [data-testid="cover-art-container"] {
+  margin-inline-end: 0;
+}
+
 .main-nowPlayingBar-left [data-testid="cover-art-container"] :is([data-testid="cover-art-button"], .cover-art, img) {
   border-radius: 8px !important;
 }
 
-.main-nowPlayingWidget-trackInfo {
+.main-nowPlayingBar-left [data-testid="now-playing-widget-v2"] > .main-nowPlayingWidget-trackInfo {
+  flex: 0 1 auto;
   min-inline-size: 0;
+  margin-inline: 0;
+}
+
+/* Keep Spotify's playlist button alongside the metadata, with its native menu and focus behavior. */
+.main-nowPlayingBar-left [data-testid="now-playing-widget-v2"] > div:has([data-testid="add-button"]) {
+  flex: none;
+  margin-inline: 0;
 }
 
 @media (min-width: 1120px) {
@@ -1200,10 +1212,6 @@ section[data-testid$="-page"] > div[style*="--background-base"] {
 
   .main-nowPlayingBar-nowPlayingBar .main-nowPlayingBar-center {
     inline-size: 36%;
-  }
-
-  .main-nowPlayingWidget-trackInfo {
-    flex: 1 1 0;
   }
 }
 
@@ -1417,11 +1425,6 @@ section[data-testid$="-page"] > div[style*="--background-base"] {
   .main-nowPlayingBar-left [data-testid="cover-art-container"] :is([data-testid="cover-art-button"], .cover-art) {
     inline-size: 42px !important;
     block-size: 42px !important;
-  }
-
-  .main-nowPlayingWidget-trackInfo {
-    flex: 1 1 0;
-    margin-inline: 0;
   }
 
   .main-nowPlayingBar-center .player-controls__buttons {
