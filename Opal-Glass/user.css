@@ -1194,15 +1194,16 @@ section[data-testid$="-page"] > div[style*="--background-base"] {
 }
 
 .main-nowPlayingBar-left [data-testid="now-playing-widget-v2"] > .main-nowPlayingWidget-trackInfo {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-inline-size: 0;
   margin-inline: 0;
 }
 
-/* Keep Spotify's playlist button alongside the metadata, with its native menu and focus behavior. */
-.main-nowPlayingBar-left [data-testid="now-playing-widget-v2"] > div:has([data-testid="add-button"]) {
-  flex: none;
-  margin-inline: 0;
+/* Spotify's newer playlist button exposes aria-checked without a test ID.
+   The separate dislike control is a switch and stays available. */
+.main-nowPlayingBar-left [data-testid="now-playing-widget-v2"] button:is([data-testid="add-button"], [aria-checked]:not([role="switch"])),
+.main-nowPlayingBar-left [data-testid="now-playing-widget-v2"] > div:has(button:is([data-testid="add-button"], [aria-checked]:not([role="switch"]))):not(:has(button:not([data-testid="add-button"], [aria-checked]:not([role="switch"])))) {
+  display: none !important;
 }
 
 @media (min-width: 1120px) {
@@ -1263,15 +1264,12 @@ section[data-testid$="-page"] > div[style*="--background-base"] {
   display: none !important;
 }
 
-.main-nowPlayingBar-center .playback-bar {
+.main-nowPlayingBar-center .playback-bar:has(> [data-testid="playback-position"]):has(> [data-testid="playback-duration"]) {
   --opal-timestamp-width: 54px;
+  padding-inline: 0;
 }
 
-.main-nowPlayingBar-center .playback-bar:has(> [data-testid="playback-position"]) {
-  padding-inline-start: calc(var(--opal-timestamp-width) + 8px) !important;
-}
-
-.playback-bar :is([data-testid="playback-position"], [data-testid="playback-duration"]) {
+.main-nowPlayingBar-center .playback-bar > :is([data-testid="playback-position"], [data-testid="playback-duration"]) {
   inline-size: var(--opal-timestamp-width, 54px);
   flex: 0 0 var(--opal-timestamp-width, 54px);
   font-variant-numeric: tabular-nums;
