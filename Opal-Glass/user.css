@@ -374,6 +374,11 @@ section h2, .encore-text-title-large {
   --background-highlight: var(--spice-button) !important;
   --background-press: var(--spice-button) !important;
 }
+/* Keep the inverted Done and Sync buttons readable on hover and press. */
+.encore-inverted-light-set {
+  --background-highlight: color-mix(in srgb, var(--spice-text) 88%, var(--spice-sidebar)) !important;
+  --background-press: color-mix(in srgb, var(--spice-text) 74%, var(--spice-sidebar)) !important;
+}
 /* Big green play buttons become Apple-style pink */
 [data-testid="play-button"],
 .main-card-PlayButtonContainer button,
@@ -495,9 +500,9 @@ button[aria-checked="true"] svg,
   flex-shrink: 0;
   height: 96px;
 }
-/* Buttons floating over the page (Lyrics' "Sync") sit above the capsule: a bottom margin lifts the ones
-   pinned to the bottom and leaves the top-pinned ones alone */
-.main-view-container > .after-scroll-node > * {
+/* Lift the Lyrics Sync button above the dock in both the page and fullscreen view. */
+.main-view-container > .after-scroll-node > *,
+.over-cinema-scroll > * {
   margin-bottom: 96px;
 }
 [data-testid="now-playing-bar"] {
@@ -979,8 +984,19 @@ main [style*="--background-color"] {
 }
 [data-testid="entity-header"] > div[style*="background-color"],
 [data-testid="entity-header"] > div[class*=" "],
-section[data-testid$="-page"] > div[style*="background-color"] {
+section[data-testid$="-page"] > div[style*="background-color"],
+[data-testid="entity-header"] + div[style*="background-color"],
+.main-actionBarBackground-background,
+.playlist-playlist-actionBarBackground-background,
+/* Spotify sets these inline variables on the dynamic header band, including on macOS. */
+main div[style*="--background-base-70"],
+main div[style*="--background-base-20"] {
   background: transparent !important;
+}
+
+/* Profile and discography separators already render their own text. */
+main [data-separator]::before {
+  content: none !important;
 }
 
 /* Artist-coloured backdrop behind the hero and action-bar wash: page colour, no tinted gradient */
@@ -1061,9 +1077,9 @@ section[data-testid$="-page"] div[style*="--background-base"] {
   filter: blur(48px) saturate(1.6);
 }
 
-/* Header meta lines ("785 titres", "42 h") get a hardcoded white from Spotify, which vanishes once the tinted
-   backdrop is cleared in the Light scheme: follow the scheme's text colour (white in Dark, so unchanged there) */
-[data-testid="entity-header"] [style*="--text-subdued"] {
+/* Use Opal's text colour for header metadata and discography rows with Spotify's inline white. */
+[data-testid="entity-header"] [style*="--text-subdued"],
+main [style*="--text-subdued: rgba(255, 255, 255"] {
   --text-subdued: rgba(var(--spice-rgb-text), 0.7) !important;
 }
 

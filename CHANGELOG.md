@@ -1,5 +1,14 @@
 # Changelog
 
+## Opal Glass upstream sync · 2026-12-13
+
+- Cleared the tinted band below profile and other page headers, including when Spotify uses dynamic colours.
+- Removed duplicate separators in profile stats and artist discography lists. Discography details now use the Opal palette.
+- Kept the Add to playlist Done button and the Lyrics Sync button readable on hover and press.
+- Moved the fullscreen Lyrics Sync button above the floating dock.
+
+[Apple Music Liquid Glass v1.4.14](https://github.com/Raitofod/spicetify-apple-music-liquid-glass/releases/tag/v1.4.14)
+
 ## v1.4.11
 ### New
 - The theme's version shows in the accent dot's tooltip ("Accent colour · v1.4.11"), to check which one you run when reporting a bug.

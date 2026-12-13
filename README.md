@@ -23,7 +23,7 @@ Opal Glass is based on Apple Music Liquid Glass by Raitofod. ciagnij adapted it 
 | Volume Percentage | Uses the general glass tooltip styling. | Gives the extension's editable volume popup room above the dock. |
 | Runtime | Uses DOM observers for cover rounding, route state, and spacing at the end of scrollable lists. | Uses CSS for rounding and dock spacing, and updates artwork from playback events. |
 
-[Upstream source revision used for Opal Glass](https://github.com/Raitofod/spicetify-apple-music-liquid-glass/tree/cbeeaab835c48af947c63546273c90b64f6c6bbd).
+Opal Glass includes fixes through [Apple Music Liquid Glass v1.4.14](https://github.com/Raitofod/spicetify-apple-music-liquid-glass/tree/432c880d49988201f40513b73796c68988db98b3).
 
 ## Install from Marketplace
 
